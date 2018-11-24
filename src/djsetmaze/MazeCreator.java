@@ -4,185 +4,127 @@
  */
 package djsetmaze;
 
-import java.util.Random;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Creates a random maze given rows and column sizes.
  * @author Kevin Chen
  */
-public class MazeCreator 
+public class MazeCreator
 {
+    private static final int BOTTOM = 2;
+    private static final int RIGHT = 3;
+
     private int rows, cols;
-    
+
     //Accessors
     public int getSize(){return rows*cols;}
     public int getRows(){return rows;}
     public int getCols(){return cols;}
-    
+
     //Mutators
     public void setRows(int r){rows = r;}
     public void setCols(int c){cols = c;}
-    
+
+    private static class Wall
+    {
+        private final int cell;
+        private final int neighbor;
+        private final int direction;
+
+        private Wall(int cell, int neighbor, int direction)
+        {
+            this.cell = cell;
+            this.neighbor = neighbor;
+            this.direction = direction;
+        }
+    }
+
     public MazeCreator(int r, int c)
     {
         rows = r;
         cols = c;
+        validateDimensions();
     }
-    
+
+    private void validateDimensions()
+    {
+        if(rows < 1 || cols < 1 || (rows == 1 && cols == 1))
+            throw new IllegalArgumentException("Maze must have positive dimensions and at least two cells.");
+    }
+
     public Block[] generateMaze()
     {
+        //Also validate here in case the dimensions were changed through mutators
+        validateDimensions();
+
         DisjSets maze;
         Block[] mazeGUI;
         maze = new DisjSets(getSize());
         mazeGUI = new Block[getSize()];
         for(int i=0; i<getSize(); i++)
             mazeGUI[i] = new Block();
-        
+
         //Knock out walls for first and last blocks
         mazeGUI[0].knockLeft();
         mazeGUI[0].knockTop();
         mazeGUI[getSize()-1].knockBottom();
         mazeGUI[getSize()-1].knockRight();
-        
-        int[] adjNodes = new int[4];
-        int node;
-        int nodeAdj;
-        boolean allConnected = false;
-        
-        while(allConnected == false)  
+
+        //Each interior wall is a possible connection between two cells
+        List<Wall> walls = new ArrayList<>();
+        for(int row=0; row<rows; row++)
         {
-            node = RandIntGen.genRandomNumber(0, getSize() - 1);
-            adjNodes[0] = node - 1;
-            adjNodes[1] = node - cols;
-            adjNodes[2] = node + cols;
-            adjNodes[3] = node + 1;
-            int whichNode;
-            
-            //Special case for 2x1 maze
-            if(cols < 2)
+            for(int col=0; col<cols; col++)
             {
-                if(node == 0)
-                    whichNode = 2;
-                else
-                    whichNode = 1;
-            }
-            
-            //Special case for 1x2 maze
-            else if(rows < 2)
-            {
-                if(node == 0)
-                    whichNode = 3;
-                else
-                    whichNode = 0;
-            }
-            
-            
-
-
-            
-            //Beginning of maze case
-            else if(node == 0)
-                whichNode = RandIntGen.genRandomNumber(2,3);
-            
-            //End of maze case 
-            else if (node == getSize() - 1)
-                whichNode = RandIntGen.genRandomNumber(0,1);
-            
-            //First row case
-            else if (node - cols < 0)
-            {
-                
-                //Last element of first row
-                if(node == cols - 1)
-                {
-                    int posValues[] = {0,2};
-                    whichNode = posValues[new Random().nextInt(2)];
-                }
-                else
-                {
-                    int posValues[] = {0,2,3};
-                    whichNode = posValues[new Random().nextInt(3)];
-                }
-            }
-            
-            //Last row case
-            else if (node + cols >= getSize())
-            {
-                //First element of last row
-                if(node == getSize() - cols)
-                {
-                    int posValues[] = {1,3};
-                    whichNode = posValues[new Random().nextInt(2)];
-                }
-                else
-                {
-                    int posValues[] = {0,1,3};
-                    whichNode = posValues[new Random().nextInt(3)];
-                }
-
-            }
-            
-            //Beginning of row case
-            else if (node % cols == 0)
-                whichNode = RandIntGen.genRandomNumber(1,3);
-            
-            //End of row case
-            else if (Math.abs((node % cols) - cols) == 1)
-                whichNode = RandIntGen.genRandomNumber(0,2);
-            
-            //All other cases
-            else
-                whichNode = RandIntGen.genRandomNumber(0,3);
-            
-            nodeAdj = adjNodes[whichNode];
-            
-            //They are disjoint
-            if(maze.find(node) != maze.find(nodeAdj))
-            {
-                maze.union(maze.find(node), maze.find(nodeAdj));
-                
-                //Remove the shared wall from both cells
-                switch(whichNode)
-                {
-                    //Left wall out
-                    case 0:
-                        mazeGUI[node].knockLeft();
-                        mazeGUI[nodeAdj].knockRight();
-                        break;
-                    //Top wall out
-                    case 1:
-                        mazeGUI[node].knockTop();
-                        mazeGUI[nodeAdj].knockBottom();
-                        break;
-                    //Bottom wall out
-                    case 2:
-                        mazeGUI[node].knockBottom();
-                        mazeGUI[nodeAdj].knockTop();
-                        break;
-                    //Right wall out
-                    case 3:
-                        mazeGUI[node].knockRight();
-                        mazeGUI[nodeAdj].knockLeft();
-                        break;
-                        
-                }
-            }
-            
-            allConnected = true;
-            //Check if all the nodes are connected to the entrance
-            for(int i = 0; i < getSize(); i++)
-            {
-                if(maze.find(0) != maze.find(i))
-                {
-                    allConnected = false;
-                    break;
-                }
+                int cell = row * cols + col;
+                if(col + 1 < cols)
+                    walls.add(new Wall(cell, cell + 1, RIGHT));
+                if(row + 1 < rows)
+                    walls.add(new Wall(cell, cell + cols, BOTTOM));
             }
         }
-        
+
+        //A random wall order gives randomized Kruskal's algorithm without retries
+        Collections.shuffle(walls);
+
+        int setsRemaining = getSize();
+        for(Wall wall : walls)
+        {
+            int root1 = maze.find(wall.cell);
+            int root2 = maze.find(wall.neighbor);
+
+            //They are disjoint
+            if(root1 != root2)
+            {
+                maze.union(root1, root2);
+                setsRemaining--;
+
+                //Remove the shared wall from both cells
+                switch(wall.direction)
+                {
+                    //Bottom wall out
+                    case BOTTOM:
+                        mazeGUI[wall.cell].knockBottom();
+                        mazeGUI[wall.neighbor].knockTop();
+                        break;
+                    //Right wall out
+                    case RIGHT:
+                        mazeGUI[wall.cell].knockRight();
+                        mazeGUI[wall.neighbor].knockLeft();
+                        break;
+                }
+
+                if(setsRemaining == 1)
+                    break;
+            }
+        }
+
         return mazeGUI;
     }
-    
-    
-    
+
+
+
 }

@@ -141,23 +141,28 @@ public class MazeCreator
             {
                 maze.union(maze.find(node), maze.find(nodeAdj));
                 
+                //Remove the shared wall from both cells
                 switch(whichNode)
                 {
                     //Left wall out
                     case 0:
                         mazeGUI[node].knockLeft();
+                        mazeGUI[nodeAdj].knockRight();
                         break;
                     //Top wall out
                     case 1:
                         mazeGUI[node].knockTop();
+                        mazeGUI[nodeAdj].knockBottom();
                         break;
                     //Bottom wall out
                     case 2:
                         mazeGUI[node].knockBottom();
+                        mazeGUI[nodeAdj].knockTop();
                         break;
                     //Right wall out
                     case 3:
                         mazeGUI[node].knockRight();
+                        mazeGUI[nodeAdj].knockLeft();
                         break;
                         
                 }
